@@ -1,47 +1,42 @@
 #!/bin/bash
 # ============================================================
-# Build 3x-ui binary on alwaysdata.com (no root needed)
-# Run this once via SSH to compile the binary
+# Download pre-built 3x-ui binary for alwaysdata.com
+# No compilation — no Go required — no RAM problem
+# Includes xray binary + geoip/geosite data automatically
 # ============================================================
 
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$SCRIPT_DIR"
+INSTALL_DIR="${HOME}/x-ui-app"
+VERSION="v2.8.11"
 
-# ── Check Go is installed ─────────────────────────────────────
-if ! command -v go &>/dev/null; then
-  echo "[*] Go not found. Installing Go to ~/go-sdk ..."
-  GO_VERSION="1.23.4"
-  GO_ARCH=$(uname -m)
-  case "$GO_ARCH" in
-    x86_64)  GO_PKG="go${GO_VERSION}.linux-amd64.tar.gz" ;;
-    aarch64) GO_PKG="go${GO_VERSION}.linux-arm64.tar.gz" ;;
-    *)        echo "Unsupported arch: $GO_ARCH"; exit 1 ;;
-  esac
-  curl -L "https://go.dev/dl/${GO_PKG}" -o /tmp/${GO_PKG}
-  mkdir -p ~/go-sdk
-  tar -C ~/go-sdk --strip-components=1 -xzf /tmp/${GO_PKG}
-  rm /tmp/${GO_PKG}
-  export PATH="$HOME/go-sdk/bin:$PATH"
-  echo "export PATH=\"\$HOME/go-sdk/bin:\$PATH\"" >> ~/.bashrc
-  echo "[*] Go installed at ~/go-sdk"
-fi
+ARCH=$(uname -m)
+case "$ARCH" in
+  x86_64)  PKG="x-ui-linux-amd64.tar.gz" ;;
+  aarch64) PKG="x-ui-linux-arm64.tar.gz" ;;
+  armv7l)  PKG="x-ui-linux-armv7.tar.gz" ;;
+  *)        echo "[!] Unsupported arch: $ARCH"; exit 1 ;;
+esac
 
-GO_VERSION_FOUND=$(go version)
-echo "[*] Using: $GO_VERSION_FOUND"
+URL="https://github.com/MHSanaei/3x-ui/releases/download/${VERSION}/${PKG}"
+TMP="/tmp/x-ui-download.tar.gz"
 
-# ── Download dependencies and build ──────────────────────────
-echo "[*] Downloading dependencies..."
-go mod download
+echo "[*] Downloading 3x-ui ${VERSION} for ${ARCH}..."
+curl -L --retry 3 --progress-bar -o "$TMP" "$URL"
 
-echo "[*] Building x-ui binary..."
-go build -o x-ui main.go
+echo "[*] Extracting to ${INSTALL_DIR}..."
+rm -rf "$INSTALL_DIR"
+mkdir -p "$INSTALL_DIR"
+tar -xzf "$TMP" -C "$INSTALL_DIR" --strip-components=1
+rm -f "$TMP"
+
+chmod +x "${INSTALL_DIR}/x-ui"
 
 echo ""
-echo "[✓] Build complete! Binary: ${SCRIPT_DIR}/x-ui"
+echo "[✓] 3x-ui ${VERSION} installed at: ${INSTALL_DIR}"
+echo "    Binary : ${INSTALL_DIR}/x-ui"
+echo "    Xray   : ${INSTALL_DIR}/bin/xray-linux-amd64"
 echo ""
-echo "Next steps:"
-echo "  1. Run:  bash start-noroot.sh"
-echo "  2. Open the alwaysdata admin panel > Sites > Custom app"
-echo "     and point it to port \${PORT}"
+echo "Next step:"
+echo "  export PORT=<your_alwaysdata_port>"
+echo "  bash ~/x-ui-app/start-noroot.sh"
